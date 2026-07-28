@@ -6,7 +6,8 @@ import {
   Collection,
   Keypress,
   MacroData,
-  MousePressAction
+  MousePressAction,
+  MouseTrigger
 } from '../types'
 import { HIDLookup } from './HIDmap'
 import { mouseEnumLookup } from './MouseMap'
@@ -35,9 +36,22 @@ export const isDebug = (): Promise<boolean> => {
 export const checkIfMouseButtonArray = (
   items: number[] | MouseButton[]
 ): items is MouseButton[] => {
-  return Object.keys(MouseButton).includes(
-    (items as MouseButton[])[0].toString()
+  return (
+    items.length === 1 &&
+    Object.values(MouseButton).includes(items[0] as MouseButton)
   )
+}
+
+export const getMouseTriggerButton = (
+  data: MouseButton | MouseTrigger
+): MouseButton => {
+  return typeof data === 'number' ? data : data.button
+}
+
+export const getMouseTriggerModifiers = (
+  data: MouseButton | MouseTrigger
+): number[] => {
+  return typeof data === 'number' ? [] : data.modifiers
 }
 
 export const checkIfKeypress = (
@@ -98,6 +112,8 @@ export const getElementDisplayString = (element: ActionEventType): string => {
       return (
         mouseEnumLookup.get(element.data.data.button)?.displayString || 'error'
       )
+    case 'LoopEventAction':
+      return `Loop ${element.data.count}x (${element.data.sequence.length} elements)`
     case 'SystemEventAction':
       switch (element.data.type) {
         case 'Open':
@@ -167,5 +183,3 @@ export const scrollbarsStylesDark = {
     borderRadius: 'lg'
   }
 }
-
-

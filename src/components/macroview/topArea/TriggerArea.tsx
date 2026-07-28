@@ -10,6 +10,10 @@ import {
 import { useMacroContext } from '../../../contexts/macroContext'
 import { HIDLookup } from '../../../constants/HIDmap'
 import { mouseEnumLookup } from '../../../constants/MouseMap'
+import {
+  getMouseTriggerButton,
+  getMouseTriggerModifiers
+} from '../../../constants/utils'
 
 interface Props {
   onOpen: () => void
@@ -30,7 +34,7 @@ export default function TriggerArea({ onOpen }: Props) {
       gap={2}
       divider={<StackDivider />}
       shadow={shadowColour}
-      rounded='md'
+      rounded="md"
       justifyContent="space-between"
     >
       <Text fontWeight="semibold" fontSize={['sm', 'md']} whiteSpace="nowrap">
@@ -42,7 +46,7 @@ export default function TriggerArea({ onOpen }: Props) {
         h="27px"
         justifyContent="center"
         bg={secondBg}
-        rounded='md'
+        rounded="md"
         p="9px"
         shadow="inner"
       >
@@ -53,9 +57,19 @@ export default function TriggerArea({ onOpen }: Props) {
             </Kbd>
           ))}
         {macro.trigger.type === 'MouseEvent' && (
-          <Kbd fontSize="md" variant="brand">
-            {mouseEnumLookup.get(macro.trigger.data)?.displayString}
-          </Kbd>
+          <>
+            {getMouseTriggerModifiers(macro.trigger.data).map((HIDcode) => (
+              <Kbd fontSize="md" variant="brand" key={HIDcode}>
+                {HIDLookup.get(HIDcode)?.displayString}
+              </Kbd>
+            ))}
+            <Kbd fontSize="md" variant="brand">
+              {
+                mouseEnumLookup.get(getMouseTriggerButton(macro.trigger.data))
+                  ?.displayString
+              }
+            </Kbd>
+          </>
         )}
       </HStack>
       <Button

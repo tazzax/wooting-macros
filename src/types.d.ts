@@ -44,6 +44,8 @@ export type MacroState = {
   onElementsAdd: (elements: ActionEventType[]) => void
   updateElement: (newElement: ActionEventType, index: number) => void
   onElementDelete: (index: number) => void
+  onElementsDelete: (indexes: number[]) => void
+  wrapElementInLoop: (index: number) => void
   overwriteSequence: (newSequence: ActionEventType[]) => void
   onIdAdd: (newId: number) => void
   onIdsAdd: (newIds: number[]) => void
@@ -72,7 +74,7 @@ export type TriggerEventType =
       data: number[]
       allow_while_other_keys: boolean
     }
-  | { type: 'MouseEvent'; data: MouseButton }
+  | { type: 'MouseEvent'; data: MouseButton | MouseTrigger }
 
 export type KeyPressEventAction = {
   type: 'KeyPressEventAction'
@@ -84,6 +86,7 @@ export type SystemEventAction = {
   data: SystemAction
 }
 export type MouseEventAction = { type: 'MouseEventAction'; data: MouseAction }
+export type LoopEventAction = { type: 'LoopEventAction'; data: LoopAction }
 
 /** To be Extended */
 export type ActionEventType =
@@ -91,6 +94,7 @@ export type ActionEventType =
   | DelayEventAction
   | SystemEventAction
   | MouseEventAction
+  | LoopEventAction
 
 // Main Data Structures
 export interface MacroData {
@@ -161,6 +165,16 @@ export type MousePressAction =
   | { type: 'DownUp'; button: MouseButton; duration: number }
 
 export type MouseAction = { type: 'Press'; data: MousePressAction }
+
+export interface MouseTrigger {
+  button: MouseButton
+  modifiers: number[]
+}
+
+export interface LoopAction {
+  count: number
+  sequence: ActionEventType[]
+}
 
 export type SystemAction =
   | { type: 'Open'; action: DirectoryAction }
