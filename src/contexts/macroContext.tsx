@@ -8,7 +8,11 @@ import {
   useState
 } from 'react'
 import { MacroType, ViewState } from '../constants/enums'
-import { checkIfElementIsEditable } from '../constants/utils'
+import {
+  checkIfElementIsEditable,
+  getMouseTriggerButton,
+  getMouseTriggerModifiers
+} from '../constants/utils'
 import {
   ActionEventType,
   KeyPressEventAction,
@@ -62,24 +66,34 @@ function MacroProvider({ children }: MacroProviderProps) {
     changeSelectedMacroIndex
   } = useApplicationContext()
   const { config } = useSettingsContext()
+  const flattenSequence = useCallback(
+    (items: ActionEventType[]): ActionEventType[] => {
+      return items.flatMap((element) =>
+        element.type === 'LoopEventAction'
+          ? flattenSequence(element.data.sequence)
+          : [element]
+      )
+    },
+    []
+  )
 
   const keypressesInSequence = useMemo(() => {
-    return sequence
+    return flattenSequence(sequence)
       .filter(
         (element): element is KeyPressEventAction =>
           element.type === 'KeyPressEventAction'
       )
-      .map((element: KeyPressEventAction) => element.data.keypress)
-  }, [sequence])
+      .flatMap((element: KeyPressEventAction) => [element.data.keypress])
+  }, [flattenSequence, sequence])
 
   const mousepressesInSequence = useMemo(() => {
-    return sequence
+    return flattenSequence(sequence)
       .filter(
         (element): element is MouseEventAction =>
           element.type === 'MouseEventAction'
       )
       .map((element: MouseEventAction) => element.data.data.button)
-  }, [sequence])
+  }, [flattenSequence, sequence])
 
   const willCauseTriggerLooping = useMemo(() => {
     let willTriggerAnotherMacro = false
@@ -100,9 +114,13 @@ function MacroProvider({ children }: MacroProviderProps) {
             break
           }
         } else {
-          willTriggerAnotherMacro = mousepressesInSequence.includes(
-            macroToCheck.trigger.data
-          )
+          willTriggerAnotherMacro =
+            mousepressesInSequence.includes(
+              getMouseTriggerButton(macroToCheck.trigger.data)
+            ) &&
+            getMouseTriggerModifiers(macroToCheck.trigger.data).every(
+              (modifier) => keypressesInSequence.includes(modifier)
+            )
           if (willTriggerAnotherMacro) {
             break
           }
@@ -119,9 +137,13 @@ function MacroProvider({ children }: MacroProviderProps) {
       }
     } else {
       if (macro.trigger.data !== undefined) {
-        willTriggerAnotherMacro = mousepressesInSequence.includes(
-          macro.trigger.data
-        )
+        willTriggerAnotherMacro =
+          mousepressesInSequence.includes(
+            getMouseTriggerButton(macro.trigger.data)
+          ) &&
+          getMouseTriggerModifiers(macro.trigger.data).every((modifier) =>
+            keypressesInSequence.includes(modifier)
+          )
       }
     }
     return willTriggerAnotherMacro
@@ -291,6 +313,40 @@ function MacroProvider({ children }: MacroProviderProps) {
     [onIdDelete, sequence]
   )
 
+  const onElementsDelete = useCallback(
+    (indexes: number[]) => {
+      const indexesToDelete = new Set(indexes)
+      const newSequence = sequence.filter((_, i) => !indexesToDelete.has(i))
+      setSequence(newSequence)
+      setIds(newSequence.map((_, i) => i + 1))
+      if (
+        selectedElementId !== undefined &&
+        indexesToDelete.has(selectedElementId)
+      ) {
+        setSelectedElementId(undefined)
+      }
+    },
+    [selectedElementId, sequence]
+  )
+
+  const wrapElementInLoop = useCallback(
+    (index: number) => {
+      const element = sequence[index]
+      if (!element) return
+      const newSequence = sequence.map((item, i) =>
+        i === index
+          ? {
+              type: 'LoopEventAction' as const,
+              data: { count: 2, sequence: [item] }
+            }
+          : item
+      )
+      setSequence(newSequence)
+      setSelectedElementId(index)
+    },
+    [sequence]
+  )
+
   const overwriteSequence = useCallback(
     (newSequence: ActionEventType[]) => {
       setSequence(newSequence)
@@ -361,6 +417,8 @@ function MacroProvider({ children }: MacroProviderProps) {
       onElementsAdd,
       updateElement,
       onElementDelete,
+      onElementsDelete,
+      wrapElementInLoop,
       overwriteSequence,
       onIdAdd,
       onIdsAdd,
@@ -387,6 +445,8 @@ function MacroProvider({ children }: MacroProviderProps) {
       onElementsAdd,
       updateElement,
       onElementDelete,
+      onElementsDelete,
+      wrapElementInLoop,
       overwriteSequence,
       onIdAdd,
       onIdsAdd,

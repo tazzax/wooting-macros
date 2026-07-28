@@ -18,6 +18,10 @@ import {
 import { EditIcon } from '@chakra-ui/icons'
 import { Macro } from '../../types'
 import { HIDLookup } from '../../constants/HIDmap'
+import {
+  getMouseTriggerButton,
+  getMouseTriggerModifiers
+} from '../../constants/utils'
 import { useApplicationContext } from '../../contexts/applicationContext'
 import { useSelectedCollection } from '../../contexts/selectors'
 import { mouseEnumLookup } from '../../constants/MouseMap'
@@ -161,9 +165,19 @@ export default function MacroCard({
               </Kbd>
             ))}
           {macro.trigger.type === 'MouseEvent' && (
-            <Kbd fontSize="md" variant="brand">
-              {mouseEnumLookup.get(macro.trigger.data)?.displayString}
-            </Kbd>
+            <>
+              {getMouseTriggerModifiers(macro.trigger.data).map((HIDcode) => (
+                <Kbd fontSize="md" variant="brand" key={HIDcode}>
+                  {HIDLookup.get(HIDcode)?.displayString}
+                </Kbd>
+              ))}
+              <Kbd fontSize="md" variant="brand">
+                {
+                  mouseEnumLookup.get(getMouseTriggerButton(macro.trigger.data))
+                    ?.displayString
+                }
+              </Kbd>
+            </>
           )}
         </Flex>
       </VStack>

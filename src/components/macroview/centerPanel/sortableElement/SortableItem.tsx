@@ -41,7 +41,8 @@ export default function SortableItem({ id, element, recording }: Props) {
     selectedElementId,
     onElementAdd,
     onElementDelete,
-    updateSelectedElementId
+    updateSelectedElementId,
+    wrapElementInLoop
   } = useMacroContext()
   const bg = useColorModeValue('primary-light.50', 'primary-dark.700')
   const kebabColour = useColorModeValue('primary-light.500', 'primary-dark.500')
@@ -95,6 +96,10 @@ export default function SortableItem({ id, element, recording }: Props) {
     }
     if (checkIfElementIsEditable(element)) updateSelectedElementId(id - 1)
   }, [element, id, isSelected, recording, updateSelectedElementId])
+
+  const onWrapInLoop = useCallback(() => {
+    wrapElementInLoop(id - 1)
+  }, [id, wrapElementInLoop])
 
   const onDeleteButtonPress = useCallback(() => {
     if (isSelected) {
@@ -222,6 +227,9 @@ export default function SortableItem({ id, element, recording }: Props) {
           </MenuButton>
           <MenuList p="2" right={0}>
             <MenuItem onClick={onDuplicate}>Duplicate</MenuItem>
+            {element.type !== 'LoopEventAction' && (
+              <MenuItem onClick={onWrapInLoop}>Loop this element</MenuItem>
+            )}
             <Divider />
             <MenuItem
               onClick={onDeleteButtonPress}

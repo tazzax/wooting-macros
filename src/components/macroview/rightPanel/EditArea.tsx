@@ -6,6 +6,7 @@ import useMainBgColour from '../../../hooks/useMainBgColour'
 import DelayForm from './editForms/DelayForm'
 import EmptyForm from './editForms/EmptyForm'
 import KeyPressForm from './editForms/KeyPressForm'
+import LoopForm from './editForms/LoopForm'
 import MousePressForm from './editForms/MousePressForm'
 import SystemEventActionForm from './editForms/SystemEventActionForm'
 
@@ -73,6 +74,13 @@ export default function EditArea() {
       case 'MouseEventAction':
         return (
           <MousePressForm
+            selectedElementId={selectedElementId}
+            selectedElement={selectedElement}
+          />
+        )
+      case 'LoopEventAction':
+        return (
+          <LoopForm
             selectedElementId={selectedElementId}
             selectedElement={selectedElement}
           />

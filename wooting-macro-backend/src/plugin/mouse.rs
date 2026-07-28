@@ -18,7 +18,14 @@ pub enum MouseAction {
 }
 
 #[derive(
-    Debug, Clone, serde_repr::Serialize_repr, serde_repr::Deserialize_repr, PartialEq, Hash, Eq,
+    Debug,
+    Copy,
+    Clone,
+    serde_repr::Serialize_repr,
+    serde_repr::Deserialize_repr,
+    PartialEq,
+    Hash,
+    Eq,
 )]
 #[serde(tag = "type")]
 #[repr(u16)]

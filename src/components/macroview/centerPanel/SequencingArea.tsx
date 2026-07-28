@@ -13,7 +13,7 @@ import {
   VStack
 } from '@chakra-ui/react'
 import { DeleteIcon, SettingsIcon, TimeIcon } from '@chakra-ui/icons'
-import { useCallback } from 'react'
+import { useCallback, useEffect } from 'react'
 import { Keypress, MousePressAction } from '../../../types'
 import { useMacroContext } from '../../../contexts/macroContext'
 import useRecordingSequence from '../../../hooks/useRecordingSequence'
@@ -36,7 +36,11 @@ export default function SequencingArea({ onOpenMacroSettingsModal }: Props) {
     willCauseTriggerLooping,
     onElementAdd,
     onElementsAdd,
-    updateElement
+    updateElement,
+    onElementsDelete,
+    selectedElementId,
+    onElementDelete,
+    updateSelectedElementId
   } = useMacroContext()
   const { config } = useSettingsContext()
   const { isOpen, onOpen, onClose } = useDisclosure()
@@ -130,6 +134,34 @@ export default function SequencingArea({ onOpenMacroSettingsModal }: Props) {
   const { recording, startRecording, stopRecording } =
     useRecordingSequence(onItemChanged)
 
+  const onDeleteDelays = useCallback(() => {
+    onElementsDelete(
+      sequence
+        .map((element, index) =>
+          element.type === 'DelayEventAction' ? index : -1
+        )
+        .filter((index) => index >= 0)
+    )
+  }, [onElementsDelete, sequence])
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (
+        (event.key === 'Delete' || event.key === 'Backspace') &&
+        selectedElementId !== undefined &&
+        !(event.target instanceof HTMLInputElement) &&
+        !(event.target instanceof HTMLTextAreaElement)
+      ) {
+        event.preventDefault()
+        onElementDelete(selectedElementId)
+        updateSelectedElementId(undefined)
+      }
+    }
+
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [onElementDelete, selectedElementId, updateSelectedElementId])
+
   return (
     <VStack w="41%" h="full" bg={useMainBgColour()} justifyContent="top">
       {/** Header */}
@@ -189,6 +221,17 @@ export default function SequencingArea({ onOpenMacroSettingsModal }: Props) {
           }}
         >
           Add Delay
+        </Button>
+        <Button
+          variant="brandRecord"
+          size={['xs', 'sm', 'md']}
+          fontSize={['xs', 'xs', 'lg']}
+          onClick={onDeleteDelays}
+          isDisabled={
+            !sequence.some((element) => element.type === 'DelayEventAction')
+          }
+        >
+          Delete Delays
         </Button>
         <Button
           variant="brandWarning"

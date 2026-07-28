@@ -1,22 +1,35 @@
 import { useToast } from '@chakra-ui/react'
 import { useCallback, useEffect, useState } from 'react'
 import { MouseButton } from '../constants/enums'
-import { webCodeLocationHidEncode, webCodeLocationHIDLookup } from '../constants/HIDmap'
+import {
+  webCodeLocationHidEncode,
+  webCodeLocationHIDLookup
+} from '../constants/HIDmap'
 import { webButtonLookup } from '../constants/MouseMap'
-import { checkIfKeyShouldContinueTriggerRecording } from '../constants/utils'
+import {
+  checkIfKeyShouldContinueTriggerRecording,
+  getMouseTriggerButton,
+  getMouseTriggerModifiers
+} from '../constants/utils'
 import { error } from 'tauri-plugin-log'
 import { invoke } from '@tauri-apps/api'
+import { MouseTrigger } from '../types'
 
 export default function useRecordingTrigger(
-  initialItems: MouseButton | number[]
+  initialItems: MouseButton | MouseTrigger | number[]
 ) {
   const [recording, setRecording] = useState(false)
   const [items, setItems] = useState<number[]>(() => {
     if (Array.isArray(initialItems)) {
       return initialItems
-    } else {
+    }
+    if (typeof initialItems === 'number') {
       return [initialItems]
     }
+    return [
+      ...getMouseTriggerModifiers(initialItems),
+      getMouseTriggerButton(initialItems)
+    ]
   })
   const [prevItems, setPrevItems] = useState<number[]>([])
   const toast = useToast()
@@ -41,7 +54,10 @@ export default function useRecordingTrigger(
       event.stopPropagation()
 
       // Gets the ID according to the whichID, adds a separator extra digit '1' and then adds location to the end.
-      const HIDIdentifier = webCodeLocationHidEncode(event.which, event.location)
+      const HIDIdentifier = webCodeLocationHidEncode(
+        event.which,
+        event.location
+      )
 
       const HIDcode = webCodeLocationHIDLookup.get(HIDIdentifier)?.HIDcode
 
@@ -83,7 +99,10 @@ export default function useRecordingTrigger(
         return
       }
 
-      setItems([enumVal])
+      setItems((items) => {
+        const modifiers = items.filter((item) => item < MouseButton.Left)
+        return [...modifiers, enumVal]
+      })
       stopRecording()
     },
     [setItems, stopRecording]

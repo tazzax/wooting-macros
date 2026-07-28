@@ -72,6 +72,9 @@ pub enum ActionEventType {
     MouseEventAction {
         data: mouse::MouseAction,
     },
+    LoopEventAction {
+        data: LoopAction,
+    },
     //IDEA: Sound effects? Soundboards?
     //IDEA: Sending a message through online webapi (twitch)
     DelayEventAction {
@@ -90,10 +93,42 @@ pub enum TriggerEventType {
         allow_while_other_keys: bool,
     },
     MouseEvent {
-        data: mouse::MouseButton,
+        data: MouseTrigger,
     },
     //IDEA: computer time (have timezone support?)
     //IDEA: computer temperature?
+}
+
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[serde(untagged)]
+pub enum MouseTrigger {
+    Legacy(mouse::MouseButton),
+    Combo {
+        button: mouse::MouseButton,
+        modifiers: Vec<u32>,
+    },
+}
+
+impl MouseTrigger {
+    fn button(&self) -> mouse::MouseButton {
+        match self {
+            MouseTrigger::Legacy(button) => *button,
+            MouseTrigger::Combo { button, .. } => *button,
+        }
+    }
+
+    fn modifiers(&self) -> &[u32] {
+        match self {
+            MouseTrigger::Legacy(_) => &[],
+            MouseTrigger::Combo { modifiers, .. } => modifiers,
+        }
+    }
+}
+
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+pub struct LoopAction {
+    pub count: u32,
+    pub sequence: Vec<ActionEventType>,
 }
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
@@ -107,12 +142,29 @@ pub struct Macro {
     pub active: bool,
 }
 
+fn expand_action_sequence(sequence: &[ActionEventType]) -> Vec<ActionEventType> {
+    sequence
+        .iter()
+        .flat_map(|action| match action {
+            ActionEventType::LoopEventAction { data } => {
+                let count = data.count.max(1);
+                (0..count)
+                    .flat_map(|_| expand_action_sequence(&data.sequence))
+                    .collect::<Vec<ActionEventType>>()
+            }
+            _ => vec![action.clone()],
+        })
+        .collect()
+}
+
 impl Macro {
     /// This function is used to execute a macro. It is called by the macro checker.
     /// It spawns async tasks to execute said events specifically.
     /// Make sure to expand this if you implement new action types.
     async fn execute(&self, send_channel: UnboundedSender<rdev::EventType>) -> Result<()> {
-        for action in &self.sequence {
+        let expanded_sequence = expand_action_sequence(&self.sequence);
+
+        for action in &expanded_sequence {
             match action {
                 ActionEventType::KeyPressEventAction { data } => match data.keytype {
                     key_press::KeyType::Down => {
@@ -157,6 +209,7 @@ impl Macro {
                     let channel_copy = send_channel.clone();
                     task::spawn(async move { action_copy.execute(channel_copy).await });
                 }
+                ActionEventType::LoopEventAction { .. } => {}
             }
         }
         Ok(())
@@ -233,13 +286,12 @@ impl MacroData {
                                 }
                             }
                             TriggerEventType::MouseEvent { data } => {
-                                let data: u32 = data.into();
+                                let trigger_button: u32 = (&data.button()).into();
 
-                                match output_hashmap.get_mut(&data) {
+                                match output_hashmap.get_mut(&trigger_button) {
                                     Some(value) => value.push(macros.clone()),
-                                    None => {
-                                        output_hashmap.insert_nocheck(data, vec![macros.clone()])
-                                    }
+                                    None => output_hashmap
+                                        .insert_nocheck(trigger_button, vec![macros.clone()]),
                                 }
                             }
                         }
@@ -371,7 +423,8 @@ fn check_macro_execution_efficiently(
                 }
             }
             TriggerEventType::MouseEvent { data } => {
-                let event_to_check: Vec<u32> = vec![data.into()];
+                let mut event_to_check: Vec<u32> = data.modifiers().to_vec();
+                event_to_check.push((&data.button()).into());
 
                 trace!(
                     "CheckMacroExec: Converted mouse buttons to vec<u32>\n {:#?}",
@@ -551,8 +604,16 @@ impl MacroBackend {
 
                             let channel_clone = schan_execute.clone();
 
+                            let mut pressed_events_for_mouse: Vec<u32> = keys_pressed
+                                .0
+                                .blocking_read()
+                                .iter()
+                                .map(|x| *SCANCODE_TO_HID.get(x).unwrap_or(&0))
+                                .collect();
+                            pressed_events_for_mouse.push(converted_button_to_u32);
+
                             let should_grab = check_macro_execution_efficiently(
-                                vec![converted_button_to_u32],
+                                pressed_events_for_mouse,
                                 check_these_macros,
                                 channel_clone,
                             );

@@ -14,15 +14,12 @@ import {
   useColorModeValue,
   VStack
 } from '@chakra-ui/react'
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo } from 'react'
 import { useMacroContext } from '../../../contexts/macroContext'
 import useRecordingTrigger from '../../../hooks/useRecordingTrigger'
 import { HIDLookup } from '../../../constants/HIDmap'
 import { mouseEnumLookup } from '../../../constants/MouseMap'
-import {
-  checkIfModifierKey,
-  checkIfMouseButtonArray
-} from '../../../constants/utils'
+import { checkIfModifierKey } from '../../../constants/utils'
 import { RecordIcon, StopIcon } from '../../icons'
 
 interface Props {
@@ -38,9 +35,8 @@ export default function TriggerModal({ isOpen, onClose }: Props) {
     if (items.length === 0) {
       return true
     }
-    return checkIfMouseButtonArray(items)
+    return items.some((item) => mouseEnumLookup.has(item))
   }, [items])
-  const [isAllowed, setIsAllowed] = useState(false) // Currently not used
   const secondBg = useColorModeValue('blue.50', 'gray.800')
 
   const getTriggerCanSave = useMemo((): boolean => {
@@ -48,7 +44,7 @@ export default function TriggerModal({ isOpen, onClose }: Props) {
       return false
     } else {
       if (isTriggerMousepress) {
-        return true
+        return items.filter((item) => mouseEnumLookup.has(item)).length === 1
       } else {
         return items.some((element) => {
           if (checkIfModifierKey(element)) {
@@ -62,10 +58,15 @@ export default function TriggerModal({ isOpen, onClose }: Props) {
   }, [isTriggerMousepress, items])
 
   const onModalSuccessClose = useCallback(() => {
-    if (checkIfMouseButtonArray(items)) {
+    if (isTriggerMousepress) {
+      const button = items.find((item) => mouseEnumLookup.has(item))
+      if (button === undefined) return
       updateTrigger({
         type: 'MouseEvent',
-        data: items[0]
+        data: {
+          button,
+          modifiers: items.filter((item) => !mouseEnumLookup.has(item))
+        }
       })
     } else {
       if (macro.trigger.type === 'KeyPressEvent') {
@@ -80,7 +81,7 @@ export default function TriggerModal({ isOpen, onClose }: Props) {
       }
     }
     onClose()
-  }, [items, macro.trigger, onClose, updateTrigger])
+  }, [isTriggerMousepress, items, macro.trigger, onClose, updateTrigger])
 
   const getDisplayString = useCallback(
     (element: number, isMouseButton: boolean): string => {
@@ -104,9 +105,9 @@ export default function TriggerModal({ isOpen, onClose }: Props) {
   const displayNames = useMemo((): string[] => {
     if (items.length === 0) return []
     const names: string[] = []
-    if (checkIfMouseButtonArray(items)) {
+    if (isTriggerMousepress) {
       items.forEach((element) => {
-        names.push(getDisplayString(element, true))
+        names.push(getDisplayString(element, mouseEnumLookup.has(element)))
       })
     } else {
       items.forEach((element) => {
@@ -114,7 +115,7 @@ export default function TriggerModal({ isOpen, onClose }: Props) {
       })
     }
     return names
-  }, [getDisplayString, items])
+  }, [getDisplayString, isTriggerMousepress, items])
 
   return (
     <Modal
@@ -137,13 +138,14 @@ export default function TriggerModal({ isOpen, onClose }: Props) {
                 minH="42px"
                 bg={secondBg}
                 justifyContent="center"
-                rounded='md'
+                rounded="md"
                 p="9px"
                 shadow="inner"
               >
                 {items.length === 0 && (
                   <Text textAlign="center">
-                    Set up to 4 keys or a mouse button to use as the trigger
+                    Set up to 3 modifier keys plus a keyboard key or mouse
+                    button
                   </Text>
                 )}
                 {items.map((element, index) => (
@@ -160,10 +162,10 @@ export default function TriggerModal({ isOpen, onClose }: Props) {
               <HStack w="full" justifyContent="space-between">
                 <VStack alignItems="left">
                   <Text fontSize="sm">
-                    1x non-modifier, up to 3x modifiers in any order.
+                    1x keyboard key or mouse button, up to 3x modifiers.
                   </Text>
                   <Text fontSize="sm">
-                    non-modifier key must be the last in sequence.
+                    Press modifiers first, then the key or mouse button.
                   </Text>
                 </VStack>
                 <Button
